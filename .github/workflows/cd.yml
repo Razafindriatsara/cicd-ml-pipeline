@@ -1,0 +1,48 @@
+name: CD — Deploy to Production
+
+on:
+  push:
+    branches: [ main ]
+    tags:
+      - "v*.*.*"
+
+jobs:
+  deploy:
+    name: Deploy ML API
+    runs-on: ubuntu-latest
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run full test suite
+        run: pytest tests/ -v
+
+      - name: Train model
+        run: python src/train.py
+
+      - name: Build Docker image
+        run: |
+          docker build -t ml-api:${{ github.sha }} .
+          docker tag ml-api:${{ github.sha }} ml-api:latest
+
+      # Uncomment to push to Docker Hub:
+      # - name: Push to Docker Hub
+      #   run: |
+      #     echo "${{ secrets.DOCKER_PASSWORD }}" | docker login -u "${{ secrets.DOCKER_USERNAME }}" --password-stdin
+      #     docker push ml-api:latest
+
+      - name: Deployment summary
+        run: |
+          echo "Deployed model artifacts:"
+          ls -lh model_artifacts/
+          echo "Docker image: ml-api:${{ github.sha }}"
+          echo "Status: SUCCESS"
